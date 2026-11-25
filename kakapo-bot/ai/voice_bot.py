@@ -1,0 +1,118 @@
+# カカポボットを、声で動かすプログラム。
+# マイクで質問を聞き取って文字にし、bot.py の answer で答えを作って、声で話す。
+#
+# 使い方: python voice_bot.py
+#   Enter を押してから、英語で質問を話す。終わるときは quit と打って Enter。
+#
+# 使うもの (くわしくは下の「準備」を見る)
+#   SpeechRecognition : 声を文字にする (Google の聞き取りを使うので、インターネットが必要)
+#   PyAudio           : マイクから音を取る
+#   piper-tts         : 文字を声にする (インターネットはいらない。Windows でも Raspberry Pi でも同じ声)
+#
+# 準備 (Windows のパソコン)
+#   python -m pip install piper-tts SpeechRecognition PyAudio
+#   python -m piper.download_voices --download-dir voices en_GB-cori-medium
+# 準備 (Raspberry Pi で1回だけ。ai フォルダの中で打つ)
+#   sudo apt install python3-pyaudio flac
+#   python3 -m venv --system-site-packages ~/kakapo-env
+#   ~/kakapo-env/bin/pip install piper-tts SpeechRecognition
+#   ~/kakapo-env/bin/python -m piper.download_voices --download-dir voices en_GB-cori-medium
+# 動かすとき (Raspberry Pi)
+#   ~/kakapo-env/bin/python voice_bot.py
+
+import os
+import subprocess
+import sys
+import wave
+
+import speech_recognition as sr
+from piper import PiperVoice, SynthesisConfig
+
+import bot
+
+
+# 聞き取りの設定
+LANGUAGE = "en-NZ"        # ニュージーランドの英語として聞き取る
+WAIT_SECONDS = 5          # Enter を押してから、話しはじめるまで待つ秒数
+LONGEST_SECONDS = 8       # 1つの質問の、一番長い秒数
+
+# 話すときの設定
+VOICE = "en_GB-cori-medium"   # 使う声の名前 (voices フォルダに入っているもの)
+SLOWNESS = 1.0                # 話す速さ (1.0 がふつう。大きいほどゆっくり、小さいほど速い)
+
+# このファイルがあるフォルダ (ai フォルダ)
+HERE = os.path.dirname(os.path.abspath(__file__))
+VOICE_FILE = os.path.join(HERE, "voices", VOICE + ".onnx")
+ANSWER_FILE = os.path.join(HERE, "answer.wav")   # 話す声を、いったんここに保存する
+
+# 声にすると読みにくい書き方を、読みやすい言葉に替える
+SAY_INSTEAD = [
+    ["°C", " degrees"],
+    ["km/h", " kilometres per hour"],
+]
+
+recognizer = sr.Recognizer()
+microphone = sr.Microphone()
+voice = PiperVoice.load(VOICE_FILE)
+
+
+def listen():
+    # マイクで聞いて、聞き取った英語の文を返す
+    # 聞き取れなかったときは None を返す
+    with microphone as source:
+        # まわりの音の大きさを0.5秒はかって、雑音を聞き取らないようにする
+        recognizer.adjust_for_ambient_noise(source, duration=0.5)
+        print("(聞いています...)")
+        try:
+            audio = recognizer.listen(source, timeout=WAIT_SECONDS, phrase_time_limit=LONGEST_SECONDS)
+        except sr.WaitTimeoutError:
+            return None   # 何も話さなかった
+
+    try:
+        return recognizer.recognize_google(audio, language=LANGUAGE)
+    except sr.UnknownValueError:
+        return None       # 声だったけど、言葉として聞き取れなかった
+    except sr.RequestError:
+        return None       # インターネットにつながらなかった
+
+
+def speak(text):
+    # 文を画面に出して、声で話す
+    print(text)
+    for pair in SAY_INSTEAD:
+        text = text.replace(pair[0], pair[1])
+
+    # Piper で声を作って、answer.wav に保存する
+    file = wave.open(ANSWER_FILE, "wb")
+    voice.synthesize_wav(text, file, syn_config=SynthesisConfig(length_scale=SLOWNESS))
+    file.close()
+
+    # answer.wav を鳴らす
+    if sys.platform == "win32":
+        import winsound   # Windows に最初から入っている、音を鳴らす道具
+        winsound.PlaySound(ANSWER_FILE, winsound.SND_FILENAME)
+    else:
+        subprocess.run(["aplay", "-q", ANSWER_FILE])   # Raspberry Pi で音を鳴らすコマンド
+
+
+# ここからプログラムが始まる
+if __name__ == "__main__":
+    bot.save_state()
+    while True:
+        command = input("Enter を押して話してください (終わるときは quit): ")
+        if command.strip().lower() == "quit":
+            break
+
+        question = listen()
+        if question is None:
+            speak("Sorry, I didn't catch that.")
+            continue
+
+        print("聞き取った文:", question)
+        text = bot.answer(question)
+        if text is None:
+            print("(何もしない)")
+        else:
+            speak(text)
+        bot.save_state()
+        print()
