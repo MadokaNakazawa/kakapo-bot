@@ -38,24 +38,25 @@ def get_weather(latitude, longitude):
 
 
 def code_to_kind(code):
-    # Open-Meteo の天気コード(数字)を、6種類の天気の名前にまとめる
+    # Open-Meteo の天気コード(数字)を、3種類の天気の名前 (clear / cloudy / rain) にまとめる
+    # (ライトが晴れ・雨・くもりの3色しかないので、今は3種類だけにしている)
     # コードの意味: https://open-meteo.com/en/docs の「WMO Weather interpretation codes」
     if code == 0 or code == 1:
         return "clear"      # 晴れ、ほぼ晴れ
     elif code == 2 or code == 3:
         return "cloudy"     # 少しくもり、くもり
     elif code == 45 or code == 48:
-        return "fog"        # 霧
+        return "cloudy"     # 霧 → くもりにする
     elif code >= 51 and code <= 67:
         return "rain"       # 霧雨、雨、凍る雨
     elif code >= 71 and code <= 77:
-        return "snow"       # 雪
+        return "rain"       # 雪 → 雨にする (空から降ってくるので)
     elif code >= 80 and code <= 82:
         return "rain"       # にわか雨
     elif code == 85 or code == 86:
-        return "snow"       # にわか雪
+        return "rain"       # にわか雪 → 雨にする
     elif code >= 95:
-        return "thunder"    # 雷
+        return "rain"       # 雷 → 雨にする (雷のときは雨も降っている)
     else:
         return "cloudy"     # 知らないコードのときは、くもりにしておく
 
