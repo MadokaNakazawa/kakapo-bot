@@ -20,9 +20,11 @@
 # 動かすとき (Raspberry Pi)
 #   ~/kakapo-env/bin/python voice_bot.py
 
+import json
 import os
 import subprocess
 import sys
+import urllib.request
 import wave
 
 import speech_recognition as sr
@@ -51,9 +53,34 @@ SAY_INSTEAD = [
     ["km/h", " kilometres per hour"],
 ]
 
+# ライトの設定 (質疑応答のあいだ、ライトを虹色にする)
+LIGHT_URL = "http://localhost:8000/"   # ライト (light/weather_led.py) の場所
+RAINBOW_SECONDS = 60                   # 虹色の一番長い秒数 (止める合図が届かなくても、これで天気の色に戻る)
+
 recognizer = sr.Recognizer()
 microphone = sr.Microphone()
 voice = PiperVoice.load(VOICE_FILE)
+
+
+def send_to_light(data):
+    # ライトに指示を送る (友達が作った light/weather_led.py が受け取る)
+    # ライトが動いていなくても、質疑応答は止めない
+    body = json.dumps(data).encode("utf-8")
+    request = urllib.request.Request(LIGHT_URL, data=body, headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(request, timeout=2)
+    except OSError:
+        pass
+
+
+def rainbow_on():
+    # ライトを虹色にする (友達のプログラムの「踊る」指令)
+    send_to_light({"command": "dance", "duration": RAINBOW_SECONDS})
+
+
+def rainbow_off():
+    # 虹色をやめて、天気の色に戻す
+    send_to_light({"command": "stop"})
 
 
 def listen():
@@ -103,16 +130,20 @@ if __name__ == "__main__":
         if command.strip().lower() == "quit":
             break
 
+        # 聞きはじめてから答え終わるまで、ライトを虹色にする
+        rainbow_on()
+
         question = listen()
         if question is None:
-            speak("Sorry, I didn't catch that.")
-            continue
-
-        print("聞き取った文:", question)
-        text = bot.answer(question)
-        if text is None:
-            print("(何もしない)")
+            speak(bot.add_po("Sorry, I didn't catch that."))
         else:
-            speak(text)
+            print("聞き取った文:", question)
+            text = bot.answer(question)
+            if text is None:
+                print("(何もしない)")
+            else:
+                speak(text)
+
+        rainbow_off()
         bot.save_state()
         print()

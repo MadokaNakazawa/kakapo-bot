@@ -31,10 +31,7 @@ FUN_FACTS = [
 KIND_WORDS = {
     "clear":   "clear",
     "cloudy":  "cloudy",
-    "fog":     "foggy",
     "rain":    "rainy",
-    "snow":    "snowy",
-    "thunder": "stormy",
 }
 
 
@@ -111,7 +108,7 @@ def answer_soon(topics, c, now):
         elif topic == "wind":
             texts.append(wind_be + str(c["wind_speed"]) + " km/h")
         elif topic == "rain":
-            if kind == "rain" or kind == "thunder" or c["precipitation"] > 0:
+            if kind == "rain" or c["precipitation"] > 0:
                 texts.append(be + "raining, so take an umbrella")
             elif c["rain_chance"] >= 50:
                 texts.append("there is a " + str(c["rain_chance"]) + "% chance of rain, so take an umbrella")
@@ -148,7 +145,28 @@ def answer_tomorrow(topics, t):
     return ", and ".join(texts) + "."
 
 
+# 答えの語尾 (カカポの口ぐせ)。変えたいときは、ここだけを書きかえる
+ENDING = "pou"
+
+
+def add_po(text):
+    # 語尾に ENDING をつける
+    # 例: "It is rainy." → "It is rainy pou."
+    # 最後が「.」「!」「?」なら、その前に入れる
+    if text[-1] == "." or text[-1] == "!" or text[-1] == "?":
+        return text[:-1] + " " + ENDING + text[-1]
+    return text + " " + ENDING
+
+
 def answer(question):
+    # 質問に英語で答える (語尾に po をつける)。答えないときは None を返す
+    text = make_answer(question)
+    if text is None:
+        return None
+    return add_po(text)
+
+
+def make_answer(question):
     # 質問に英語で答える。答えないときは None を返す
     result = keywords.judge(question)
     if result is None:
