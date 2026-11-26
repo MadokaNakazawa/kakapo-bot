@@ -1,0 +1,15 @@
+# Raspberry Pi の電源を入れたら、天気を調べてライトに送るプログラム (auto_light.py) を自動で動かす設定
+
+[Unit]
+Description=Kakapo auto light (auto_light.py)
+Wants=network-online.target
+After=network-online.target kakapo-light.service
+
+[Service]
+WorkingDirectory=/home/USERNAME/kakapo-bot/light
+ExecStart=/usr/bin/python3 -u auto_light.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

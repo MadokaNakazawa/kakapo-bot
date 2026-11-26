@@ -1,0 +1,13 @@
+# Raspberry Pi の電源を入れたら、ライト (weather_led.py) を自動で動かす設定
+
+[Unit]
+Description=Kakapo light (weather_led.py)
+
+[Service]
+WorkingDirectory=/home/USERNAME/kakapo-bot/light
+ExecStart=/usr/bin/python3 weather_led.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
