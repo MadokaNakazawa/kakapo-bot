@@ -20,12 +20,47 @@
 # 動かすとき (Raspberry Pi)
 #   ~/kakapo-env/bin/python voice_bot.py
 
+# ライトの合図
+#   虹色       : 準備中 (まだ話しかけないで)。起動中、聞く準備中、答えを作って話しているあいだ
+#   天気の色   : 話しかけてよい (聞いています)、または待っている
+# Raspberry Pi 3B は起動や準備に時間がかかるので、虹色が止まってから話しかける
+
 import json
 import os
 import subprocess
 import sys
 import urllib.request
 import wave
+
+
+# ライトの設定
+LIGHT_URL = "http://localhost:8000/"   # ライト (light/weather_led.py) の場所
+RAINBOW_SECONDS = 60                   # 虹色の一番長い秒数 (止める合図が届かなくても、これで天気の色に戻る)
+
+
+def send_to_light(data):
+    # ライトに指示を送る (友達が作った light/weather_led.py が受け取る)
+    # ライトが動いていなくても、質疑応答は止めない
+    body = json.dumps(data).encode("utf-8")
+    request = urllib.request.Request(LIGHT_URL, data=body, headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(request, timeout=2)
+    except OSError:
+        pass
+
+
+def rainbow_on():
+    # ライトを虹色にする (友達のプログラムの「踊る」指令) = 準備中
+    send_to_light({"command": "dance", "duration": RAINBOW_SECONDS})
+
+
+def rainbow_off():
+    # 虹色をやめて、天気の色に戻す = 話しかけてよい
+    send_to_light({"command": "stop"})
+
+
+# 起動の準備 (声のデータやマイクを読みこむ) は時間がかかるので、そのあいだ虹色にしておく
+rainbow_on()
 
 import speech_recognition as sr
 from piper import PiperVoice, SynthesisConfig
@@ -53,47 +88,30 @@ SAY_INSTEAD = [
     ["km/h", " kilometres per hour"],
 ]
 
-# ライトの設定 (質疑応答のあいだ、ライトを虹色にする)
-LIGHT_URL = "http://localhost:8000/"   # ライト (light/weather_led.py) の場所
-RAINBOW_SECONDS = 60                   # 虹色の一番長い秒数 (止める合図が届かなくても、これで天気の色に戻る)
-
 recognizer = sr.Recognizer()
 microphone = sr.Microphone()
 voice = PiperVoice.load(VOICE_FILE)
 
 
-def send_to_light(data):
-    # ライトに指示を送る (友達が作った light/weather_led.py が受け取る)
-    # ライトが動いていなくても、質疑応答は止めない
-    body = json.dumps(data).encode("utf-8")
-    request = urllib.request.Request(LIGHT_URL, data=body, headers={"Content-Type": "application/json"})
-    try:
-        urllib.request.urlopen(request, timeout=2)
-    except OSError:
-        pass
-
-
-def rainbow_on():
-    # ライトを虹色にする (友達のプログラムの「踊る」指令)
-    send_to_light({"command": "dance", "duration": RAINBOW_SECONDS})
-
-
-def rainbow_off():
-    # 虹色をやめて、天気の色に戻す
-    send_to_light({"command": "stop"})
-
-
 def listen():
     # マイクで聞いて、聞き取った英語の文を返す
     # 聞き取れなかったときは None を返す
+    # (呼ばれたときは虹色 = 準備中。聞く準備ができたら天気の色にする)
     with microphone as source:
         # まわりの音の大きさを0.5秒はかって、雑音を聞き取らないようにする
         recognizer.adjust_for_ambient_noise(source, duration=0.5)
-        print("(聞いています...)")
+
+        # 準備ができたので、虹色を止めて「話しかけてよい」の合図にする
+        rainbow_off()
+        print("(聞いています... 話しかけてください)")
         try:
             audio = recognizer.listen(source, timeout=WAIT_SECONDS, phrase_time_limit=LONGEST_SECONDS)
         except sr.WaitTimeoutError:
+            rainbow_on()
             return None   # 何も話さなかった
+
+    # 聞き終わったので、また虹色にする (文字にして、答えを作るあいだ)
+    rainbow_on()
 
     try:
         return recognizer.recognize_google(audio, language=LANGUAGE)
@@ -125,12 +143,16 @@ def speak(text):
 # ここからプログラムが始まる
 if __name__ == "__main__":
     bot.save_state()
+
+    # 起動の準備ができたので、虹色を止める
+    rainbow_off()
+
     while True:
         command = input("Enter を押して話してください (終わるときは quit): ")
         if command.strip().lower() == "quit":
             break
 
-        # 聞きはじめてから答え終わるまで、ライトを虹色にする
+        # 聞く準備のあいだは虹色 (準備ができたら listen の中で天気の色になる)
         rainbow_on()
 
         question = listen()
@@ -144,6 +166,7 @@ if __name__ == "__main__":
             else:
                 speak(text)
 
-        rainbow_off()
         bot.save_state()
+        # 答え終わったので、虹色を止めて天気の色に戻す
+        rainbow_off()
         print()
