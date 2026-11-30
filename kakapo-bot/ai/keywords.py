@@ -19,7 +19,7 @@ KEYWORDS = {
     "today":       ["weather", "today"],
     "tomorrow":    ["tomorrow"],
     # 何のことか
-    "rain":        ["rain", "umbrella"],
+    "rain":        ["rain", "raining", "umbrella"],
     "clothes":     ["wear", "clothes", "jacket"],
     "temperature": ["cold", "hot", "temperature"],
     "wind":        ["wind", "windy"],
