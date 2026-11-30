@@ -2,21 +2,27 @@
 # マイクで質問を聞き取って文字にし、bot.py の answer で答えを作って、声で話す。
 #
 # 使い方: python voice_bot.py
-#   Enter を押してから、英語で質問を話す。終わるときは quit と打って Enter。
+#   「Hey Kakapo」と呼びかける → 虹色が止まったら、英語で質問を話す。
+#   マイクはずっと「Hey Kakapo」を待っている。終わるときは Ctrl+C。
 #
 # 使うもの (くわしくは下の「準備」を見る)
-#   SpeechRecognition : 声を文字にする (Google の聞き取りを使うので、インターネットが必要)
+#   Vosk              : 「Hey Kakapo」を聞き分ける (インターネットはいらない。パソコンの中だけで動く)
+#   SpeechRecognition : 質問の声を文字にする (Google の聞き取りを使うので、インターネットが必要)
 #   PyAudio           : マイクから音を取る
 #   piper-tts         : 文字を声にする (インターネットはいらない。Windows でも Raspberry Pi でも同じ声)
 #
-# 準備 (Windows のパソコン)
-#   python -m pip install piper-tts SpeechRecognition PyAudio
+# 準備 (Windows のパソコン。ai フォルダの中で打つ)
+#   python -m pip install piper-tts SpeechRecognition PyAudio vosk
 #   python -m piper.download_voices --download-dir voices en_GB-cori-medium
+#   Invoke-WebRequest https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -OutFile vosk.zip
+#   Expand-Archive vosk.zip -DestinationPath models; Remove-Item vosk.zip
 # 準備 (Raspberry Pi で1回だけ。ai フォルダの中で打つ)
-#   sudo apt install python3-pyaudio flac
+#   sudo apt install python3-pyaudio flac unzip
 #   python3 -m venv --system-site-packages ~/kakapo-env
-#   ~/kakapo-env/bin/pip install piper-tts SpeechRecognition
+#   ~/kakapo-env/bin/pip install piper-tts SpeechRecognition vosk
 #   ~/kakapo-env/bin/python -m piper.download_voices --download-dir voices en_GB-cori-medium
+#   wget https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+#   unzip vosk-model-small-en-us-0.15.zip -d models && rm vosk-model-small-en-us-0.15.zip
 # 動かすとき (Raspberry Pi)
 #   ~/kakapo-env/bin/python voice_bot.py
 
@@ -64,13 +70,19 @@ rainbow_on()
 
 import speech_recognition as sr
 from piper import PiperVoice, SynthesisConfig
+from vosk import KaldiRecognizer, Model, SetLogLevel
 
 import bot
 
 
+# 呼びかけの設定
+WAKE_WORD = "kakapo"                              # この言葉が聞こえたら、質問を聞きはじめる
+WAKE_PHRASES = ["hey kakapo", "kakapo", "[unk]"]  # Vosk に聞き分けさせる言い方 ([unk] = それ以外の言葉)
+VOSK_MODEL = "vosk-model-small-en-us-0.15"        # 呼びかけを聞き分けるデータ (models フォルダに入っているもの)
+
 # 聞き取りの設定
 LANGUAGE = "en-NZ"        # ニュージーランドの英語として聞き取る
-WAIT_SECONDS = 5          # Enter を押してから、話しはじめるまで待つ秒数
+WAIT_SECONDS = 5          # 虹色が止まってから、話しはじめるまで待つ秒数
 LONGEST_SECONDS = 8       # 1つの質問の、一番長い秒数
 
 # 話すときの設定
@@ -91,6 +103,25 @@ SAY_INSTEAD = [
 recognizer = sr.Recognizer()
 microphone = sr.Microphone()
 voice = PiperVoice.load(VOICE_FILE)
+
+SetLogLevel(-1)   # Vosk のこまかいメッセージを出さない
+wake_model = Model(os.path.join(HERE, "models", VOSK_MODEL))
+
+
+def wait_for_wake_word():
+    # マイクでずっと聞いて、「Hey Kakapo」が聞こえたら戻る
+    # (Vosk はインターネットを使わず、このパソコンの中だけで聞き分ける)
+    with microphone as source:
+        wake = KaldiRecognizer(wake_model, source.SAMPLE_RATE, json.dumps(WAKE_PHRASES))
+        print("(「Hey Kakapo」と呼んでください)")
+        while True:
+            sound = source.stream.read(source.CHUNK)
+            # ひと区切りの言葉が聞こえたら、その中に kakapo があるか調べる
+            if wake.AcceptWaveform(sound):
+                heard = json.loads(wake.Result())["text"]
+                if WAKE_WORD in heard.split():
+                    print("呼ばれました:", heard)
+                    return
 
 
 def listen():
@@ -148,8 +179,10 @@ if __name__ == "__main__":
     rainbow_off()
 
     while True:
-        command = input("Enter を押して話してください (終わるときは quit): ")
-        if command.strip().lower() == "quit":
+        try:
+            wait_for_wake_word()
+        except KeyboardInterrupt:
+            print("\n終わります")
             break
 
         # 聞く準備のあいだは虹色 (準備ができたら listen の中で天気の色になる)

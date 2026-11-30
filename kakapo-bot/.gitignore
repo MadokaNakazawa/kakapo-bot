@@ -1,5 +1,7 @@
 # Piper の声のデータ (1つ 60MB くらいあるので、git には入れない。各自ダウンロードする)
 ai/voices/
+# Vosk の呼びかけ用データ (40MB くらい。各自ダウンロードする)
+ai/models/
 # 話す声を一時的に保存するファイル
 ai/answer.wav
 state.json

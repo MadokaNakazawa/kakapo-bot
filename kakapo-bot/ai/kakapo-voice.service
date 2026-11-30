@@ -1,0 +1,17 @@
+# Raspberry Pi の電源を入れたら、声の質疑応答 (voice_bot.py) を自動で動かす設定
+
+[Unit]
+Description=Kakapo voice bot (voice_bot.py)
+Wants=network-online.target sound.target
+After=network-online.target sound.target kakapo-light.service
+
+[Service]
+User=USERNAME
+SupplementaryGroups=audio
+WorkingDirectory=/home/USERNAME/kakapo-bot/ai
+ExecStart=/home/USERNAME/kakapo-env/bin/python -u voice_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
