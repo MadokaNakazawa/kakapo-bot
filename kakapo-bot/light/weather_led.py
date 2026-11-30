@@ -51,6 +51,16 @@ else:
     BRIGHTNESS = 1.0
     DANCE_STYLE = "all"
 
+MAX_AMPS = 1.5
+AMPS_PER_LED = 0.06
+
+if ON_PI:
+    SAFE_BRIGHTNESS = min(1.0, MAX_AMPS / (LED_COUNT * AMPS_PER_LED))
+    if BRIGHTNESS > SAFE_BRIGHTNESS:
+        print(f"安全のため: 明るさ {BRIGHTNESS} だと最大 {LED_COUNT * AMPS_PER_LED * BRIGHTNESS:.2f} A 流れるので、"
+              f"{SAFE_BRIGHTNESS:.2f} に下げます (上限 {MAX_AMPS} A)")
+        BRIGHTNESS = SAFE_BRIGHTNESS
+
 COLORS = {
     "sunny": (255, 100, 0),
     "rain": (0, 0, 255),
