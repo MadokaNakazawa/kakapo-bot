@@ -146,12 +146,12 @@ def answer_tomorrow(topics, t):
 
 
 # 答えの語尾 (カカポの口ぐせ)。変えたいときは、ここだけを書きかえる
-ENDING = "pou"
+ENDING = "kakapo"
 
 
 def add_po(text):
     # 語尾に ENDING をつける
-    # 例: "It is rainy." → "It is rainy pou."
+    # 例: "It is rainy." → "It is rainy kakapo."
     # 最後が「.」「!」「?」なら、その前に入れる
     if text[-1] == "." or text[-1] == "!" or text[-1] == "?":
         return text[:-1] + " " + ENDING + text[-1]
