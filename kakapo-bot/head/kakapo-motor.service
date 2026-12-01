@@ -1,0 +1,15 @@
+# Raspberry Pi の電源を入れたら、モーター (motor.py) を自動で動かす設定
+
+[Unit]
+Description=Kakapo head motor (motor.py)
+
+[Service]
+User=USERNAME
+SupplementaryGroups=gpio
+WorkingDirectory=/home/USERNAME/kakapo-bot/head
+ExecStart=/usr/bin/python3 -u motor.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

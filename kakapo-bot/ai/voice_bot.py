@@ -43,12 +43,15 @@ import wave
 LIGHT_URL = "http://localhost:8000/"   # ライト (light/weather_led.py) の場所
 RAINBOW_SECONDS = 60                   # 虹色の一番長い秒数 (止める合図が届かなくても、これで天気の色に戻る)
 
+# モーターの設定
+MOTOR_URL = "http://localhost:8001/"   # モーター (head/motor.py) の場所
 
-def send_to_light(data):
-    # ライトに指示を送る (友達が作った light/weather_led.py が受け取る)
-    # ライトが動いていなくても、質疑応答は止めない
+
+def send_to(url, data):
+    # ライトやモーターに指示を送る
+    # 相手が動いていなくても、質疑応答は止めない
     body = json.dumps(data).encode("utf-8")
-    request = urllib.request.Request(LIGHT_URL, data=body, headers={"Content-Type": "application/json"})
+    request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
     try:
         urllib.request.urlopen(request, timeout=2)
     except OSError:
@@ -56,13 +59,16 @@ def send_to_light(data):
 
 
 def rainbow_on():
-    # ライトを虹色にする (友達のプログラムの「踊る」指令) = 準備中
-    send_to_light({"command": "dance", "duration": RAINBOW_SECONDS})
+    # ライトを虹色にして、モーターも回す (友達のプログラムの「踊る」指令) = 準備中
+    # モーターも同じ秒数で自動で止まるので、止める合図が届かなくても回りっぱなしにならない
+    send_to(LIGHT_URL, {"command": "dance", "duration": RAINBOW_SECONDS})
+    send_to(MOTOR_URL, {"command": "dance", "duration": RAINBOW_SECONDS})
 
 
 def rainbow_off():
-    # 虹色をやめて、天気の色に戻す = 話しかけてよい
-    send_to_light({"command": "stop"})
+    # 虹色をやめて天気の色に戻し、モーターも止める = 話しかけてよい
+    send_to(LIGHT_URL, {"command": "stop"})
+    send_to(MOTOR_URL, {"command": "stop"})
 
 
 # 起動の準備 (声のデータやマイクを読みこむ) は時間がかかるので、そのあいだ虹色にしておく

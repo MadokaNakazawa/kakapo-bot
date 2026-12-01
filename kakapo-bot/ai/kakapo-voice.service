@@ -3,7 +3,7 @@
 [Unit]
 Description=Kakapo voice bot (voice_bot.py)
 Wants=network-online.target sound.target
-After=network-online.target sound.target kakapo-light.service
+After=network-online.target sound.target kakapo-light.service kakapo-motor.service
 
 [Service]
 User=USERNAME
