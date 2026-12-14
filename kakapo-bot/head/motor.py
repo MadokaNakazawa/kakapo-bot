@@ -40,7 +40,7 @@ SPEEDS = {
     "roading": 0.4,
 }
 
-SERVO_PIN = 17               # 信号線をつなぐGPIO番号 (BCM番号)。GPIO18はライトが使うので避ける
+SERVO_PIN = 17               # 信号線をつなぐGPIO番号 (BCM番号)。GPIO21はライトが使うので避ける
 
 # 指令の表記ゆれ
 COMMANDS = {

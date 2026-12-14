@@ -5,7 +5,8 @@
   踊ってみた指令 = 虹色が0.2秒ごとに変化
 
 このファイル1つで、パソコンでも Raspberry Pi でも動く。
-  Raspberry Pi : 本物の LED (GPIO18) を光らせる
+  Raspberry Pi : 本物の LED (GPIO21 = 物理ピン40) を光らせる
+                 GPIO18 はイヤホン端子 (3.5mm) と同じ部品を使ってぶつかるので、GPIO21 を使う
   パソコン     : LED の代わりに、ターミナルに色付きの帯を表示する
   (board と neopixel が入っているかどうかで、自動で切り替わる)
 
@@ -16,7 +17,7 @@
 
 実行 (パソコン):
   python weather_led.py
-実行 (Raspberry Pi。GPIO18はroot権限が必要):
+実行 (Raspberry Pi。GPIO21はroot権限が必要):
   sudo pip3 install adafruit-circuitpython-neopixel --break-system-packages   (最初の1回だけ)
   sudo python3 weather_led.py
 """
@@ -102,7 +103,7 @@ class FakeNeoPixel:
 
 if ON_PI:
     pixels = neopixel.NeoPixel(
-        board.D18, LED_COUNT, brightness=BRIGHTNESS, auto_write=False,
+        board.D21, LED_COUNT, brightness=BRIGHTNESS, auto_write=False,
         pixel_order=neopixel.GRB,
     )
 else:
